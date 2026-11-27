@@ -25,11 +25,66 @@ use App\Mail\ApproveWithdrawalEmail;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 
 
 
 class UserManagementController extends Controller
 {
+
+    private function authorizeAdmin(): void
+    {
+        abort_unless(Auth::check() && Auth::user()->user_type == '1', 403);
+    }
+
+    public function showUserUpload(int $userId, string $type, ?int $recordId = null)
+    {
+        $this->authorizeAdmin();
+
+        $user = User::findOrFail($userId);
+        $legacyDirectory = null;
+        $privateDirectory = null;
+
+        if ($type === 'id-card' || $type === 'passport') {
+            $filename = $type === 'id-card' ? $user->id_card : $user->passport;
+            $privateDirectory = 'kyc/' . $user->id;
+            $legacyDirectory = 'uploads/kyc';
+        } elseif ($type === 'bot-proof') {
+            $filename = $user->bot_image;
+            $privateDirectory = 'bot/' . $user->id;
+            $legacyDirectory = 'user/uploads/bot';
+        } elseif ($type === 'deposit-proof' && $recordId !== null) {
+            $deposit = Deposit::where('user_id', $user->id)->findOrFail($recordId);
+            $filename = $deposit->image;
+            $privateDirectory = 'deposits/' . $user->id;
+            $legacyDirectory = 'uploads/deposits';
+        } else {
+            abort(404);
+        }
+
+        abort_unless(
+            is_string($filename) && preg_match('/\A[a-zA-Z0-9_-]+\.(?:jpe?g|png|webp)\z/i', $filename),
+            404
+        );
+
+        $privatePath = $privateDirectory . '/' . $filename;
+        $disk = Storage::disk('private');
+
+        if ($disk->exists($privatePath)) {
+            return response()->file($disk->path($privatePath), [
+                'Cache-Control' => 'private, no-store',
+                'X-Content-Type-Options' => 'nosniff',
+            ]);
+        }
+
+        $legacyPath = public_path($legacyDirectory . '/' . $filename);
+        abort_unless(is_file($legacyPath), 404);
+
+        return response()->file($legacyPath, [
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
 
 
 
@@ -81,15 +136,19 @@ class UserManagementController extends Controller
     // Copy Trader
     public function addTrader()
     {
+        $this->authorizeAdmin();
+
         $data['traders']      = DB::table('traders')->get();
         return view('manager.copytrader', $data);
     }
 
     public function saveTrader(Request $request)
     {
+        $this->authorizeAdmin();
+
         $validatedData = $request->validate([
-            'name' => 'required',
-            //'image' => 'image|mimes:jpeg,png,jpg,gif|max:2048',
+            'name' => 'required|string|max:255',
+            'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
             'copier' => 'required',
             'gains' => 'required',
              'risk' => 'required',
@@ -110,10 +169,8 @@ class UserManagementController extends Controller
 
         if ($request->hasFile('image')) {
             $file = $request->file('image');
-
-            $ext = $file->getClientOriginalExtension();
-            $filename = time() . '.' . $ext;
-            $file->move('uploads/trader', $filename);
+            $filename = $file->hashName();
+            $file->move(public_path('uploads/trader'), $filename);
             $traderData['image'] = $filename;
         }
 
@@ -133,7 +190,7 @@ class UserManagementController extends Controller
 
     public function editTrader($id)
     {
-
+        $this->authorizeAdmin();
 
         $editTrader   = DB::table('traders')->where('id', $id)->first();
 
@@ -145,45 +202,35 @@ class UserManagementController extends Controller
     public function updateTrader(Request $request, int $trader_id)
 
     {
+        $this->authorizeAdmin();
 
-
+        $validatedData = $request->validate([
+            'name' => 'required|string|max:255',
+            'copier' => 'required',
+            'gains' => 'required',
+            'risk' => 'required',
+            'loss' => 'required',
+            'commission' => 'required',
+            'total_transactions' => 'required',
+            'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
+        ]);
 
         $trader = Traders::findOrFail($trader_id);
-        $trader->name = $request['name'];
-        $trader->copier = $request['copier'];
-        $trader->gains = $request['gains'];
-        $trader->risk = $request['risk'];
-        $trader->loss = $request['loss'];
-        $trader->commission = $request['commission'];
-        $trader->total_transactions = $request['total_transactions'];
+        $trader->name = $validatedData['name'];
+        $trader->copier = $validatedData['copier'];
+        $trader->gains = $validatedData['gains'];
+        $trader->risk = $validatedData['risk'];
+        $trader->loss = $validatedData['loss'];
+        $trader->commission = $validatedData['commission'];
+        $trader->total_transactions = $validatedData['total_transactions'];
 
         if ($request->hasFile('image')) {
             $file = $request->file('image');
-
-            $ext = $file->getClientOriginalExtension();
-            $filename = time() . '.' . $ext;
-            $file->move('uploads/trader', $filename);
-            $traderData['image'] = $filename;
+            $filename = $file->hashName();
+            $file->move(public_path('uploads/trader'), $filename);
+            $trader->image = $filename;
         }
-        // if ($request->hasFile('image')) {
-        //     // Delete the old image if it exists
-        //     if ($trader->image) {
-        //         $oldImagePath = public_path('uploads/trader/' . $trader->image);
-        //         if (file_exists($oldImagePath)) {
-        //             unlink($oldImagePath);
-        //         }
-        //     }
-
-        //     // Upload the new image
-        //     $file = $request->file('image');
-        //     $ext = $file->getClientOriginalExtension();
-        //     $filename = time() . '.' . $ext;
-        //     $file->move('uploads/trader', $filename);
-
-        //     // Update the trader's image in the database
-        //     $trader->image = $filename;
-        // }
-        $trader->update($request->all());
+        $trader->save();
 
 
         return back()->with('message', 'Expert Trader Updated Successfully');
@@ -808,6 +855,8 @@ public function debitUserReferral(Request $request)
 
     public function chooseWallet(Request $request)
     {
+        $this->authorizeAdmin();
+
         $method = $request->input('method');
 
         if ($method == 'btc') {
@@ -826,17 +875,18 @@ public function debitUserReferral(Request $request)
 
     public function updateTrc(Request $request)
     {
-
+        $this->authorizeAdmin();
+        $request->validate([
+            'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
+        ]);
 
         $update = Auth::user();
         $update->usdt_address = $request['usdt_address'];
         if ($request->hasFile('image')) {
             $file = $request->file('image');
-
-            $ext = $file->getClientOriginalExtension();
-            $filename = time() . '.' . $ext;
-            $file->move('manager/uploads/manager', $filename);
-            $update->usdtImage =  $filename;
+            $filename = $file->hashName();
+            $file->move(public_path('manager/uploads/manager'), $filename);
+            $update->usdtImage = $filename;
         }
 
         $update->save();
@@ -845,17 +895,18 @@ public function debitUserReferral(Request $request)
 
     public function updateBtc(Request $request)
     {
-
+        $this->authorizeAdmin();
+        $request->validate([
+            'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
+        ]);
 
         $update = Auth::user();
         $update->btc_address = $request['btc_address'];
         if ($request->hasFile('image')) {
             $file = $request->file('image');
-
-            $ext = $file->getClientOriginalExtension();
-            $filename = time() . '.' . $ext;
-            $file->move('manager/uploads/manager', $filename);
-            $update->btcImage =  $filename;
+            $filename = $file->hashName();
+            $file->move(public_path('manager/uploads/manager'), $filename);
+            $update->btcImage = $filename;
         }
 
         $update->save();
@@ -863,17 +914,18 @@ public function debitUserReferral(Request $request)
     }
     public function updateEth(Request $request)
     {
-
+        $this->authorizeAdmin();
+        $request->validate([
+            'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
+        ]);
 
         $update = Auth::user();
         $update->eth_address = $request['eth_address'];
         if ($request->hasFile('image')) {
             $file = $request->file('image');
-
-            $ext = $file->getClientOriginalExtension();
-            $filename = time() . '.' . $ext;
-            $file->move('manager/uploads/manager', $filename);
-            $update->ethImage =  $filename;
+            $filename = $file->hashName();
+            $file->move(public_path('manager/uploads/manager'), $filename);
+            $update->ethImage = $filename;
         }
 
 

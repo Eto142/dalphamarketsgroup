@@ -1,7 +1,8 @@
 @include('dashboard.header')
 
       <!-- content @s -->
-                <form action="" enctype="multipart/form-data" method="post">
+                <form action="{{ url('/upload-kyc') }}" enctype="multipart/form-data" method="post">
+                @csrf
                 <div class="nk-content nk-content-fluid">
                     <div class="container-xl wide-lg">
                         <div class="nk-content-body">
@@ -216,7 +217,7 @@
                                                                         <!--<span class="dz-message-text">Drag and drop file</span>-->
                                                                         <!--<span class="dz-message-or">or</span>-->
                                                                         <!--<button class="btn btn-primary">SELECT</button>-->
-                                                                        <input name="identity" accept=".jpg,.png,.jpeg" class="dz-message-text" type="file" required id="customFile">
+                                                                        <input name="card" accept=".jpg,.jpeg,.png,.webp" class="dz-message-text" type="file" required id="customFile">
                                                                         <label for="customFile">Upload Image</label>
                                                                     </div>
                                                                 
@@ -239,7 +240,7 @@
                                                                         <!--<span class="dz-message-text">Drag and drop file</span>-->
                                                                         <!--<span class="dz-message-or">or</span>-->
                                                                         <!--<button class="btn btn-primary">SELECT</button>-->
-                                                                        <input name="address" accept=".jpg,.png,.jpeg" class="dz-message-text" type="file" required id="customFile">
+                                                                        <input name="pass" accept=".jpg,.jpeg,.png,.webp" class="dz-message-text" type="file" required id="customFile">
                                                                         <label for="customFile">Upload Image</label>                                                               </div>
                                                                 </div>
                                                             </div>

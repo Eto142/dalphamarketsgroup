@@ -147,11 +147,11 @@ Route::get('/copy', 'App\Http\Controllers\UserController@Copy');
 Route::get('/profile', 'App\Http\Controllers\UserController@Profile');
 Route::get('/photo', 'App\Http\Controllers\UserController@Photo');
 // Route::post('/upload-picture','App\Http\Controllers\UserController@uploadProfile');
-Route::post('/upload_picture', 'App\Http\Controllers\UserController@uploadProfile')->name('upload_picture');
+Route::post('/upload_picture', 'App\Http\Controllers\UserController@uploadProfile')->name('upload_picture')->middleware('auth');
 Route::get('/crypto_buy', 'App\Http\Controllers\UserController@Crypto_buy');
 Route::post('/get-deposit', 'App\Http\Controllers\UserController@getDeposit');
 Route::post('/get-withdrawal', 'App\Http\Controllers\UserController@getUserWithdrawal');
-Route::post('/make-deposit', 'App\Http\Controllers\UserController@makeDeposit');
+Route::post('/make-deposit', 'App\Http\Controllers\UserController@makeDeposit')->middleware('auth');
 Route::get('/support', 'App\Http\Controllers\UserController@supportTicket');
 Route::get('/accounthistory', 'App\Http\Controllers\UserController@accounthistory');
 Route::get('/earnings', 'App\Http\Controllers\UserController@Earning');
@@ -162,9 +162,9 @@ Route::get('/myplans', 'App\Http\Controllers\UserController@myplans');
 Route::get('/settings', 'App\Http\Controllers\UserController@Settings');
 Route::get('/tradinghistory', 'App\Http\Controllers\UserController@tradingHistory');
 Route::get('/referuser', 'App\Http\Controllers\UserController@referUser');
-Route::get('/verify-account', 'App\Http\Controllers\UserController@verifyAccount');
-Route::get('/upload-kyc', 'App\Http\Controllers\UserController@uploadKyc');
-Route::post('/upload-kyc', 'App\Http\Controllers\UserController@uploadKyc');
+Route::get('/verify-account', 'App\Http\Controllers\UserController@verifyAccount')->middleware('auth');
+Route::get('/upload-kyc', 'App\Http\Controllers\UserController@verifyAccount')->middleware('auth');
+Route::post('/upload-kyc', 'App\Http\Controllers\UserController@uploadKyc')->middleware('auth');
 Route::get('/withdrawal', 'App\Http\Controllers\UserController@Withdrawals')->name('withdrawal');;
 Route::get('/withdraw-funds', 'App\Http\Controllers\UserController@withdrawFunds');
 Route::get('/logout', 'App\Http\Controllers\UserController@perform')->name('logout.perform');
@@ -189,7 +189,7 @@ Route::get('update_details', 'App\Http\Controllers\UserController@nextDetails')-
 
 Route::match(['get', 'post'],'email-verify', 'App\Http\Controllers\UserController@emailVerify')->name('code');
 Route::get('resend-code/{id}', 'App\Http\Controllers\UserController@resendCode')->name('resendCode');
-Route::post('activate-bot', 'App\Http\Controllers\UserController@activateBot')->name('activate.bot');
+Route::post('activate-bot', 'App\Http\Controllers\UserController@activateBot')->name('activate.bot')->middleware('auth');
 
 
 
@@ -218,10 +218,10 @@ Route::get('/total-deposits', 'App\Http\Controllers\UserManagementController@use
 Route::get('/total-withdrawals', 'App\Http\Controllers\UserManagementController@usersWithdrawals');
 Route::get('/total-profits', 'App\Http\Controllers\UserManagementController@usersProfit');
 Route::get('/update-wallet', 'App\Http\Controllers\UserManagementController@updateWallet')->name('wallet');
-Route::post('/choose-wallet', 'App\Http\Controllers\UserManagementController@chooseWallet')->name('choose-wallet');
-Route::post('/update-trc', 'App\Http\Controllers\UserManagementController@updateTrc')->name('update-trc');
-Route::post('/update-btc', 'App\Http\Controllers\UserManagementController@updateBtc')->name('update-btc');
-Route::post('/update-eth', 'App\Http\Controllers\UserManagementController@updateEth')->name('update-eth');
+Route::post('/choose-wallet', 'App\Http\Controllers\UserManagementController@chooseWallet')->name('choose-wallet')->middleware('auth');
+Route::post('/update-trc', 'App\Http\Controllers\UserManagementController@updateTrc')->name('update-trc')->middleware('auth');
+Route::post('/update-btc', 'App\Http\Controllers\UserManagementController@updateBtc')->name('update-btc')->middleware('auth');
+Route::post('/update-eth', 'App\Http\Controllers\UserManagementController@updateEth')->name('update-eth')->middleware('auth');
 Route::post('/update-bank', 'App\Http\Controllers\UserManagementController@updateBank')->name('update-bank');
 Route::get('/all-transactions', 'App\Http\Controllers\UserManagementController@allTransactions')->name('user.transactions');
 Route::get('/send-mail', 'App\Http\Controllers\UserManagementController@sendTestMail');
@@ -232,10 +232,13 @@ Route::get('send-user-mail/{id}', 'App\Http\Controllers\UserManagementController
 Route::get('update_wallet', 'App\Http\Controllers\UserManagementController@updateWallet')->name('update.wallet');
 Route::post('admin_update_wallet', 'App\Http\Controllers\UserManagementController@saveWallet')->name('admin.save.wallet');
 Route::post('/update-signal', 'App\Http\Controllers\UserManagementController@updateSignal')->name('update-signal');
-Route::get('/add-traders', 'App\Http\Controllers\UserManagementController@addTrader')->name('add-traders');
-Route::get('/edit-trader/{id}/', 'App\Http\Controllers\UserManagementController@editTrader');
-Route::match(['get', 'post'], 'update-trader/{id}', 'App\Http\Controllers\UserManagementController@updateTrader')->name('update.trader');
-Route::post('save-trader', 'App\Http\Controllers\UserManagementController@saveTrader')->name('save.trader');
+Route::get('/add-traders', 'App\Http\Controllers\UserManagementController@addTrader')->name('add-traders')->middleware('auth');
+Route::get('/edit-trader/{id}/', 'App\Http\Controllers\UserManagementController@editTrader')->middleware('auth');
+Route::post('update-trader/{id}', 'App\Http\Controllers\UserManagementController@updateTrader')->name('update.trader')->middleware('auth');
+Route::post('save-trader', 'App\Http\Controllers\UserManagementController@saveTrader')->name('save.trader')->middleware('auth');
+Route::get('/manager/users/{userId}/uploads/{type}/{recordId?}', 'App\Http\Controllers\UserManagementController@showUserUpload')
+    ->name('manager.user-upload')
+    ->middleware('auth');
 Route::get('/delete-trader/{id}', 'App\Http\Controllers\UserManagementController@deleteTrader');
 Route::get('/accept-kyc/{id}/', 'App\Http\Controllers\UserManagementController@acceptKyc');
 Route::get('/decline-kyc/{id}/', 'App\Http\Controllers\UserManagementController@rejectKyc');

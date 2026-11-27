@@ -1722,6 +1722,10 @@ public function makeDeposit(Request $request)
     // $dataETH = json_decode($responseETH->getBody(), true);
     // $priceETH = $dataETH['ethereum']['usd'];
 
+    $request->validate([
+        'image' => 'sometimes|nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
+    ]);
+
     $transaction_id = rand(76503737, 12344994);
 
     // Create a new deposit object
@@ -1750,6 +1754,13 @@ public function makeDeposit(Request $request)
 //     $deposit->image = $filename;
 // }
 
+
+    if ($request->hasFile('image')) {
+        $file = $request->file('image');
+        $filename = $file->hashName();
+        $file->storeAs('deposits/' . Auth::id(), $filename, 'private');
+        $deposit->image = $filename;
+    }
 
     $deposit->save();
 
@@ -1791,15 +1802,16 @@ public function makeDeposit(Request $request)
 
     public function activateBot(Request $request)
     {
+        $request->validate([
+            'image' => 'sometimes|nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
+        ]);
 
-         $update = Auth::user();
+        $update = Auth::user();
         if ($request->hasFile('image')) {
             $file = $request->file('image');
-
-            $ext = $file->getClientOriginalExtension();
-            $filename = time() . '.' . $ext;
-            $file->move('user/uploads/bot', $filename);
-            $update->bot_image =  $filename;
+            $filename = $file->hashName();
+            $file->storeAs('bot/' . $update->id, $filename, 'private');
+            $update->bot_image = $filename;
         }
 
         $update->update();
@@ -1874,18 +1886,21 @@ public function makeDeposit(Request $request)
 
         //   $kyc->save();
         //   return redirect('verify-account')->with('status', 'Document updated successfully, please wait for approval');  
-        $kyc =  Auth::user();
+        $request->validate([
+            'card' => 'required|image|mimes:jpg,jpeg,png,webp|max:5120',
+            'pass' => 'required|image|mimes:jpg,jpeg,png,webp|max:5120',
+        ]);
+
+        $kyc = Auth::user();
         $kyc->kyc_status = 0;
         $file_id_card = $request->file('card');
         $file_passport = $request->file('pass');
-        $ext_id_card = $file_id_card->getClientOriginalExtension();
-        $ext_passport = $file_passport->getClientOriginalExtension();
-        $filename_id_card = time() . '.' . $ext_id_card;
-        $filename_passport = time() . '.' . $ext_passport;
-        $file_id_card->move('uploads/kyc/', $filename_id_card);
-        $file_passport->move('uploads/kyc/', $filename_passport);
-        $kyc->id_card =  $filename_id_card;
-        $kyc->passport =  $filename_passport;
+        $filename_id_card = $file_id_card->hashName();
+        $filename_passport = $file_passport->hashName();
+        $file_id_card->storeAs('kyc/' . $kyc->id, $filename_id_card, 'private');
+        $file_passport->storeAs('kyc/' . $kyc->id, $filename_passport, 'private');
+        $kyc->id_card = $filename_id_card;
+        $kyc->passport = $filename_passport;
         $kyc->save();
         return redirect('verify-account')->with('status', 'Document updated successfully, please wait for approval');
     }
@@ -1924,17 +1939,15 @@ public function makeDeposit(Request $request)
     public function uploadProfile(Request $request)
 
     {
-
+        $request->validate([
+            'image' => 'required|image|mimes:jpg,jpeg,png,webp|max:2048',
+        ]);
 
         $update = Auth::user();
-        if ($request->hasFile('image')) {
-            $file = $request->file('image');
-
-            $ext = $file->getClientOriginalExtension();
-            $filename = time() . '.' . $ext;
-            $file->move('user/uploads/id', $filename);
-            $update->photo =  $filename;
-        }
+        $file = $request->file('image');
+        $filename = $file->hashName();
+        $file->move(public_path('user/uploads/id'), $filename);
+        $update->photo = $filename;
 
         $update->update();
 

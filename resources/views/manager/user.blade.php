@@ -619,7 +619,7 @@
 											</td>
 
 											<td>{{$deposit->wallet_id}}</td>
-											<td> <img src="{{asset('uploads/deposits/'.$deposit->image)}}" width="30%"></td>
+											<td> <img src="{{route('manager.user-upload', [$userProfile->id, 'deposit-proof', $deposit->id])}}" width="30%"></td>
 
 
 											<td>
@@ -801,11 +801,11 @@
 									
 										<tr>
 
-											<td> <img src="{{asset('uploads/kyc/'.$userProfile->id_card)}}" width="30%">
+											<td> <img src="{{route('manager.user-upload', [$userProfile->id, 'id-card'])}}" width="30%">
 											</td>
 
 
-											<td> <img src="{{asset('uploads/kyc/'.$userProfile->passport)}}" width="30%">
+											<td> <img src="{{route('manager.user-upload', [$userProfile->id, 'passport'])}}" width="30%">
 											</td>
 
 											@if($userProfile->kyc_status=='0')
@@ -878,7 +878,7 @@
 									
 										<tr>
 
-											<td> <img src="{{asset('user/uploads/bot/'.$userProfile->bot_image)}}" width="30%">
+											<td> <img src="{{route('manager.user-upload', [$userProfile->id, 'bot-proof'])}}" width="30%">
 											</td>
 
 
