@@ -21,6 +21,7 @@ use App\Models\Debitreferral;
 use App\Models\Debitdeposit;
 use App\Models\verifyToken;
 use App\Models\Transaction;
+use App\Services\CryptoPriceService;
 use Illuminate\Http\Request;
 use App\Mail\VerificationEmail;
 use Illuminate\Support\Facades\Auth;
@@ -403,27 +404,17 @@ $price = $data['bitcoin']['usd'];
     
     
     
-    public function Wallet()
+    public function Wallet(CryptoPriceService $cryptoPrices)
     {
+        $prices = $cryptoPrices->getUsdPrices();
+        $btc_price = $prices['bitcoin'];
+        $eth_price = $prices['ethereum'];
 
-$client = new Client();
-$response = $client->get('https://api.coingecko.com/api/v3/simple/price', [
-    'query' => [
-        'ids' => 'bitcoin,ethereum',
-        'vs_currencies' => 'usd',
-    ],
-]);
-
-// Decode the JSON response
-$data = json_decode($response->getBody(), true);
-$btc_price = $data['bitcoin']['usd'];
-$eth_price = $data['ethereum']['usd'];
-
-$data['credit'] = Transaction::where('user_id', Auth::user()->id)->where('status', '1')->sum('credit');
-$data['debit'] = Transaction::where('user_id', Auth::user()->id)->where('status', '1')->sum('debit');
-$data['user_balance'] =  $data['credit'] - $data['debit'];
-$data['btc_balance'] = $data['user_balance'] / $btc_price;
-$data['eth_balance'] = $data['user_balance'] / $eth_price;
+        $data['credit'] = Transaction::where('user_id', Auth::user()->id)->where('status', '1')->sum('credit');
+        $data['debit'] = Transaction::where('user_id', Auth::user()->id)->where('status', '1')->sum('debit');
+        $data['user_balance'] = $data['credit'] - $data['debit'];
+        $data['btc_balance'] = $data['user_balance'] / $btc_price;
+        $data['eth_balance'] = $data['user_balance'] / $eth_price;
 
         return view('dashboard.wallet', $data);
     }
@@ -1385,47 +1376,11 @@ $price = $data['bitcoin']['usd'];
 
 
 
-public function getDeposit(Request $request)
+public function getDeposit(Request $request, CryptoPriceService $cryptoPrices)
 {
-    $client = new \GuzzleHttp\Client([
-        'timeout' => 5, // avoid hanging forever
-    ]);
-
-    try {
-        // 🔹 PRIMARY API (CoinGecko)
-        $response = $client->get('https://api.coingecko.com/api/v3/simple/price', [
-            'query' => [
-                'ids' => 'bitcoin,ethereum',
-                'vs_currencies' => 'usd'
-            ]
-        ]);
-
-        $prices = json_decode($response->getBody(), true);
-
-        $btc_price = $prices['bitcoin']['usd'];
-        $eth_price = $prices['ethereum']['usd'];
-
-        cache()->put('btc_price', $btc_price, now()->addMinutes(10));
-        cache()->put('eth_price', $eth_price, now()->addMinutes(10));
-
-    } catch (\Exception $e) {
-
-        try {
-            // 🔹 BACKUP API (CoinCap)
-            $response = $client->get('https://api.coincap.io/v2/assets', [
-                'timeout' => 5,
-            ]);
-
-            $assets = json_decode($response->getBody(), true)['data'];
-
-            $btc_price = collect($assets)->firstWhere('id', 'bitcoin')['priceUsd'];
-            $eth_price = collect($assets)->firstWhere('id', 'ethereum')['priceUsd'];
-        } catch (\Exception $e2) {
-            // 🔹 FALLBACK: use cached or static prices if both APIs are unreachable
-            $btc_price = cache()->get('btc_price', 60000);
-            $eth_price = cache()->get('eth_price', 3000);
-        }
-    }
+    $prices = $cryptoPrices->getUsdPrices();
+    $btc_price = $prices['bitcoin'];
+    $eth_price = $prices['ethereum'];
 
     // User balance calculations
     $credit = Transaction::where('user_id', Auth::id())
@@ -1471,49 +1426,11 @@ public function getDeposit(Request $request)
 
 
 
-  public function getUserWithdrawal(Request $request)
+  public function getUserWithdrawal(Request $request, CryptoPriceService $cryptoPrices)
     {
-
-        $client = new Client();
-
-        $price_btc = null;
-        $price_eth = null;
-
-        try {
-            $response = $client->get('https://api.coingecko.com/api/v3/simple/price', [
-                'query' => [
-                    'ids' => 'bitcoin,ethereum',
-                    'vs_currencies' => 'usd',
-                ],
-                'headers' => ['User-Agent' => 'Mozilla/5.0'],
-            ]);
-            $raw = json_decode($response->getBody(), true);
-            if (isset($raw['bitcoin']['usd'])) {
-                $price_btc = $raw['bitcoin']['usd'];
-            }
-            if (isset($raw['ethereum']['usd'])) {
-                $price_eth = $raw['ethereum']['usd'];
-            }
-        } catch (\Exception $e) {
-            try {
-                $btcResponse = $client->get('https://api.coincap.io/v2/assets/bitcoin');
-                $btcRaw = json_decode($btcResponse->getBody(), true);
-                if (isset($btcRaw['data']['priceUsd'])) {
-                    $price_btc = (float) $btcRaw['data']['priceUsd'];
-                }
-            } catch (\Exception $e2) {
-                $price_btc = null;
-            }
-            try {
-                $ethResponse = $client->get('https://api.coincap.io/v2/assets/ethereum');
-                $ethRaw = json_decode($ethResponse->getBody(), true);
-                if (isset($ethRaw['data']['priceUsd'])) {
-                    $price_eth = (float) $ethRaw['data']['priceUsd'];
-                }
-            } catch (\Exception $e3) {
-                $price_eth = null;
-            }
-        }
+        $prices = $cryptoPrices->getUsdPrices();
+        $price_btc = $prices['bitcoin'];
+        $price_eth = $prices['ethereum'];
 
 $data['credit'] = Transaction::where('user_id', Auth::user()->id)->where('status', '1')->sum('credit');
 $data['debit'] = Transaction::where('user_id', Auth::user()->id)->where('status', '1')->sum('debit');
@@ -2226,23 +2143,11 @@ public function ConfirmPassword(Request $request)
 
 
 
-public function makeWithdrawal(Request $request)
+public function makeWithdrawal(Request $request, CryptoPriceService $cryptoPrices)
 {
-    $client = new Client();
-
-// Fetch BTC & ETH prices in USD from CoinGecko
-$response = $client->get('https://api.coingecko.com/api/v3/simple/price', [
-    'query' => [
-        'ids' => 'bitcoin,ethereum',
-        'vs_currencies' => 'usd',
-    ],
-]);
-
-$data = json_decode($response->getBody(), true);
-
-// Get BTC and ETH prices
-$priceBTC = $data['bitcoin']['usd'];
-$priceETH = $data['ethereum']['usd'];
+    $prices = $cryptoPrices->getUsdPrices();
+    $priceBTC = $prices['bitcoin'];
+    $priceETH = $prices['ethereum'];
 
     $method = $request->input('item');
     $data['method'] = $method;
