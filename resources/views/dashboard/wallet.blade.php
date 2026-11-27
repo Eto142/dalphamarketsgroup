@@ -41,8 +41,12 @@
                                         <h5 class="nk-wgw-title title">Bitcoin Wallet</h5>
                                     </a>
                                     <div class="nk-wgw-balance">
+                                        @if($btc_balance !== null)
                                         <div class="amount">{{$btc_balance}}<span
                                                 class="currency currency-btc">BTC</span></div>
+                                        @else
+                                        <div class="amount">Price unavailable</div>
+                                        @endif
                                         <div class="amount-sm">{{$user_balance}}<span
                                                 class="currency currency-usd">USD</span></div>
                                     </div>
@@ -73,8 +77,12 @@
                                         <h5 class="nk-wgw-title title">Ethereum Wallet</h5>
                                     </a>
                                     <div class="nk-wgw-balance">
+                                        @if($eth_balance !== null)
                                         <div class="amount">{{$eth_balance}}<span
                                                 class="currency currency-eth">ETH</span></div>
+                                        @else
+                                        <div class="amount">Price unavailable</div>
+                                        @endif
                                         <div class="amount-sm">{{$user_balance}}<span
                                                 class="currency currency-usd">USD</span></div>
                                     </div>

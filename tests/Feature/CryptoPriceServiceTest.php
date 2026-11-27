@@ -15,11 +15,12 @@ class CryptoPriceServiceTest extends TestCase
 
         Http::fake([
             'api.coingecko.com/*' => Http::response(['status' => ['error_code' => 429]], 429),
-            'api.coincap.io/*' => Http::response([
-                'data' => [
-                    ['id' => 'bitcoin', 'priceUsd' => '68000.25'],
-                    ['id' => 'ethereum', 'priceUsd' => '3500.50'],
-                ],
+            'api.coincap.io/*' => Http::response([], 503),
+            'api.coinbase.com/v2/prices/BTC-USD/spot' => Http::response([
+                'data' => ['amount' => '68000.25'],
+            ]),
+            'api.coinbase.com/v2/prices/ETH-USD/spot' => Http::response([
+                'data' => ['amount' => '3500.50'],
             ]),
         ]);
 
@@ -28,6 +29,6 @@ class CryptoPriceServiceTest extends TestCase
 
         $this->assertSame($expected, $service->getUsdPrices());
         $this->assertSame($expected, $service->getUsdPrices());
-        Http::assertSentCount(2);
+        Http::assertSentCount(4);
     }
 }

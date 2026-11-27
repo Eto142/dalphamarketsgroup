@@ -29,6 +29,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Validator;
+use RuntimeException;
 
 
 class UserController extends Controller
@@ -406,15 +407,20 @@ $price = $data['bitcoin']['usd'];
     
     public function Wallet(CryptoPriceService $cryptoPrices)
     {
-        $prices = $cryptoPrices->getUsdPrices();
-        $btc_price = $prices['bitcoin'];
-        $eth_price = $prices['ethereum'];
+        try {
+            $prices = $cryptoPrices->getUsdPrices();
+            $btc_price = $prices['bitcoin'];
+            $eth_price = $prices['ethereum'];
+        } catch (RuntimeException $exception) {
+            $btc_price = null;
+            $eth_price = null;
+        }
 
         $data['credit'] = Transaction::where('user_id', Auth::user()->id)->where('status', '1')->sum('credit');
         $data['debit'] = Transaction::where('user_id', Auth::user()->id)->where('status', '1')->sum('debit');
         $data['user_balance'] = $data['credit'] - $data['debit'];
-        $data['btc_balance'] = $data['user_balance'] / $btc_price;
-        $data['eth_balance'] = $data['user_balance'] / $eth_price;
+        $data['btc_balance'] = $btc_price !== null ? $data['user_balance'] / $btc_price : null;
+        $data['eth_balance'] = $eth_price !== null ? $data['user_balance'] / $eth_price : null;
 
         return view('dashboard.wallet', $data);
     }
@@ -1378,7 +1384,12 @@ $price = $data['bitcoin']['usd'];
 
 public function getDeposit(Request $request, CryptoPriceService $cryptoPrices)
 {
-    $prices = $cryptoPrices->getUsdPrices();
+    try {
+        $prices = $cryptoPrices->getUsdPrices();
+    } catch (RuntimeException $exception) {
+        return redirect()->back()->with('error', 'Cryptocurrency prices are unavailable. Please try again shortly.');
+    }
+
     $btc_price = $prices['bitcoin'];
     $eth_price = $prices['ethereum'];
 
@@ -1428,7 +1439,12 @@ public function getDeposit(Request $request, CryptoPriceService $cryptoPrices)
 
   public function getUserWithdrawal(Request $request, CryptoPriceService $cryptoPrices)
     {
-        $prices = $cryptoPrices->getUsdPrices();
+        try {
+            $prices = $cryptoPrices->getUsdPrices();
+        } catch (RuntimeException $exception) {
+            return redirect()->back()->with('error', 'Cryptocurrency prices are unavailable. Please try again shortly.');
+        }
+
         $price_btc = $prices['bitcoin'];
         $price_eth = $prices['ethereum'];
 
@@ -2145,7 +2161,12 @@ public function ConfirmPassword(Request $request)
 
 public function makeWithdrawal(Request $request, CryptoPriceService $cryptoPrices)
 {
-    $prices = $cryptoPrices->getUsdPrices();
+    try {
+        $prices = $cryptoPrices->getUsdPrices();
+    } catch (RuntimeException $exception) {
+        return redirect()->back()->with('error', 'Cryptocurrency prices are unavailable. Please try again shortly.');
+    }
+
     $priceBTC = $prices['bitcoin'];
     $priceETH = $prices['ethereum'];
 

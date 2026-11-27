@@ -21,7 +21,9 @@ class CryptoPriceService
             return $cachedPrices;
         }
 
-        $prices = $this->fetchCoinGeckoPrices() ?? $this->fetchCoinCapPrices();
+        $prices = $this->fetchCoinGeckoPrices()
+            ?? $this->fetchCoinCapPrices()
+            ?? $this->fetchCoinbasePrices();
         if ($prices !== null) {
             Cache::put(self::CACHE_KEY, $prices, now()->addMinutes(5));
             Cache::put(self::STALE_CACHE_KEY, $prices, now()->addDay());
@@ -30,6 +32,14 @@ class CryptoPriceService
         }
 
         $stalePrices = Cache::get(self::STALE_CACHE_KEY);
+        if ($stalePrices === null) {
+            $legacyPrices = [
+                'bitcoin' => Cache::get('btc_price'),
+                'ethereum' => Cache::get('eth_price'),
+            ];
+            $stalePrices = $this->hasValidPrices($legacyPrices) ? $legacyPrices : null;
+        }
+
         if ($stalePrices !== null) {
             Log::warning('Using cached cryptocurrency prices because price providers are unavailable.');
             Cache::put(self::CACHE_KEY, $stalePrices, now()->addMinutes(5));
@@ -37,6 +47,7 @@ class CryptoPriceService
             return $stalePrices;
         }
 
+        Log::error('All cryptocurrency price providers are unavailable and no cached prices exist.');
         throw new RuntimeException('Cryptocurrency prices are temporarily unavailable.');
     }
 
@@ -107,6 +118,48 @@ class CryptoPriceService
         } catch (ConnectionException | RequestException $exception) {
             Log::warning('CoinCap price request failed.', ['exception' => $exception->getMessage()]);
         }
+
+        return null;
+    }
+
+    private function fetchCoinbasePrices(): ?array
+    {
+        $prices = [];
+
+        foreach (['bitcoin' => 'BTC', 'ethereum' => 'ETH'] as $currency => $symbol) {
+            try {
+                $response = Http::timeout(5)
+                    ->get("https://api.coinbase.com/v2/prices/{$symbol}-USD/spot")
+                    ->throw();
+                $data = $response->json('data');
+
+                if (!is_array($data) || !isset($data['amount'])) {
+                    Log::warning('Coinbase returned an invalid cryptocurrency price response.', [
+                        'currency' => $currency,
+                    ]);
+
+                    return null;
+                }
+
+                $prices[$currency] = $data['amount'];
+            } catch (ConnectionException | RequestException $exception) {
+                Log::warning('Coinbase price request failed.', [
+                    'currency' => $currency,
+                    'exception' => $exception->getMessage(),
+                ]);
+
+                return null;
+            }
+        }
+
+        if ($this->hasValidPrices($prices)) {
+            return [
+                'bitcoin' => (float) $prices['bitcoin'],
+                'ethereum' => (float) $prices['ethereum'],
+            ];
+        }
+
+        Log::warning('Coinbase returned invalid cryptocurrency prices.');
 
         return null;
     }
