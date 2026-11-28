@@ -503,12 +503,12 @@ try {
     }
 }
 
-$price = $data['bitcoin']['usd'];
+$price = (float) ($data['bitcoin']['usd'] ?? 0);
 
     $credit = Transaction::where('user_id', Auth::id())->where('status', '1')->sum('credit');
     $debit = Transaction::where('user_id', Auth::id())->where('status', '1')->sum('debit');
     $user_balance = $credit - $debit;
-    $btc_balance = $user_balance / $price;
+    $btc_balance = $price > 0 ? $user_balance / $price : 0;
     $traders = Traders::all();
 
 if ($user_balance == 0) {
